@@ -302,6 +302,23 @@
         "scripts/regen/check.sh"
       ],
       "validated_outcome": "Every example in analytics, stale, orphans, load and search help ran with exit 0 on a synced site."
+    },
+    {
+      "id": "no-misleading-write-aliases",
+      "summary": "Commands that change something answer only to their own name and aliases that are part of it.",
+      "reason": "KEEN-63. The generator aliases every PUT as 'update', every POST as 'create' and every DELETE as 'delete', whatever the endpoint does, so 'keen issue update' ran Jira's bulk archive (up to 1000 issues) and 182 write commands answered to another action's name. Read aliases (get, list) are kept.",
+      "files": [
+        "internal/cli/alias_safety.go",
+        "internal/cli/alias_safety_test.go",
+        "internal/cli/root.go"
+      ],
+      "validated_outcome": "keen issue update now fails 'subcommand required' and lists edit; keen issue archive and keen issue edit still resolve; TestNoWriteCommandAnswersToAnotherVerb walks every write command.",
+      "deferred_to_upstream": [
+        {
+          "feature": "Generator should not derive a command alias from its HTTP method",
+          "reason": "A PUT or POST endpoint is often not an update or a create (archive, search, transition)."
+        }
+      ]
     }
   ]
 }
