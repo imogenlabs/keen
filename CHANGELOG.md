@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-15
+
 ### Fixed
 - `keen issue update` ran Jira's bulk archive (up to 1000 issues): the generator named every command that sends a PUT `update`, every POST `create` and every DELETE `delete`, whatever it does. A command that changes something now answers only to its own name; use `keen issue edit` to change an issue. Read commands keep `get` and `list`
 
