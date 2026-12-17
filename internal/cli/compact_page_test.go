@@ -466,6 +466,7 @@ func TestCompactExpandParsing(t *testing.T) {
 		{" Description ", []string{"description", "Description"}, []string{"comments"}},
 		{`["comment","renderedFields"]`, []string{"comments", "renderedFields"}, []string{"attachments"}},
 		{`"changelog,attachment"`, []string{"changelog", "attachments"}, []string{"comments"}},
+		{"all", []string{"comments", "attachments", "description", "projects"}, nil},
 		{"", nil, []string{"comments", "attachments", "description"}},
 	} {
 		cmd := &cobra.Command{Use: "x"}
@@ -538,6 +539,13 @@ func TestCompactServiceDeskExpandAllAgent(t *testing.T) {
 		for _, it := range items(t, "servicedeskapi", "get-request-comments", "HD-1", "--expand", "attachment", "--all", "--agent", "--no-cache") {
 			if it["body"] == nil || it["attachments"] == nil {
 				t.Errorf("body or expanded attachments dropped: %v", it)
+			}
+		}
+	})
+	t.Run("request comments without --expand keep body, drop attachments", func(t *testing.T) {
+		for _, it := range items(t, "servicedeskapi", "get-request-comments", "HD-1", "--all", "--agent", "--no-cache") {
+			if it["body"] == nil || it["created"] == nil || it["attachments"] != nil {
+				t.Errorf("want body and created, no attachments: %v", it)
 			}
 		}
 	})

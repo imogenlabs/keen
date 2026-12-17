@@ -74,6 +74,9 @@ func isExpandedField(key string) bool {
 	if len(compactContext.expand) == 0 {
 		return false
 	}
+	if compactContext.expand["all"] { // some Jira endpoints take --expand all
+		return true
+	}
 	lower := strings.ToLower(key)
 	if compactContext.expand[lower] {
 		return true
