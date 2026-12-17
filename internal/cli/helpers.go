@@ -1264,7 +1264,7 @@ func compactListFields(items []map[string]any) json.RawMessage {
 			}
 		}
 	}
-	keepCommentListFields(items, keepFields)
+	keepRequestedListFields(items, keepFields)
 
 	filtered := make([]map[string]any, 0, len(items))
 	for _, item := range items {

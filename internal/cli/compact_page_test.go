@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
+
 	"keen/internal/store"
 )
 
@@ -66,6 +68,7 @@ func runTestCLICmd(t *testing.T, serverURL string, args ...string) (string, erro
 		t.Fatal(err)
 	}
 
+	t.Cleanup(func() { setCompactContextFromCmd(nil) })
 	var flags rootFlags
 	root := newRootCmd(&flags)
 	var out bytes.Buffer
@@ -350,11 +353,16 @@ func TestWriteThroughCacheCommentPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() { _ = r.Close() }()
 	os.Stderr = w
-	writeThroughCache(context.Background(), "comment", json.RawMessage(commentPage))
-	writeThroughCache(context.Background(), "comment", json.RawMessage(emptyCommentPage))
-	_ = w.Close()
-	os.Stderr = origStderr
+	func() {
+		defer func() {
+			_ = w.Close()
+			os.Stderr = origStderr
+		}()
+		writeThroughCache(context.Background(), "comment", json.RawMessage(commentPage))
+		writeThroughCache(context.Background(), "comment", json.RawMessage(emptyCommentPage))
+	}()
 
 	stderrBytes, err := io.ReadAll(r)
 	if err != nil {
@@ -444,4 +452,91 @@ func TestCompactFieldsRealJiraIssueShape(t *testing.T) {
 	if !reflect.DeepEqual(env.Results, want) {
 		t.Errorf("keen get PROJ-42 --agent changed real Jira issue output:\ngot:  %v\nwant: %v", env.Results, want)
 	}
+}
+
+func TestCompactExpandParsing(t *testing.T) {
+	t.Cleanup(func() { setCompactContextFromCmd(nil) })
+	for _, tc := range []struct {
+		expand string
+		keep   []string
+		drop   []string
+	}{
+		{"comment,attachment", []string{"comments", "attachments"}, []string{"description"}},
+		{"comment.attachment", []string{"comments"}, []string{"attachments"}},
+		{" Description ", []string{"description", "Description"}, []string{"comments"}},
+		{"", nil, []string{"comments", "attachments", "description"}},
+	} {
+		cmd := &cobra.Command{Use: "x"}
+		cmd.Flags().String("expand", "", "")
+		_ = cmd.Flags().Set("expand", tc.expand)
+		setCompactContextFromCmd(cmd)
+		for _, k := range tc.keep {
+			if !isExpandedField(k) {
+				t.Errorf("--expand %q: %s should be kept", tc.expand, k)
+			}
+		}
+		for _, k := range tc.drop {
+			if isExpandedField(k) {
+				t.Errorf("--expand %q: %s should not be kept", tc.expand, k)
+			}
+		}
+	}
+}
+
+func TestCompactServiceDeskExpandAllAgent(t *testing.T) {
+	const requests = `{"size":2,"start":0,"limit":50,"isLastPage":true,"values":[
+		{"issueId":"1","issueKey":"HD-1","comments":{"values":[{"id":"9","body":"hi"}]},"attachments":{"values":[{"filename":"a.log"}]}},
+		{"issueId":"2","issueKey":"HD-2","comments":{"values":[]},"attachments":{"values":[]}}]}`
+	const comments = `{"size":2,"start":0,"limit":50,"isLastPage":true,"values":[
+		{"id":"10","body":"one","public":true,"created":{"iso8601":"2026-01-01T00:00:00+0000"},"attachments":{"values":[{"filename":"x.png"}]}},
+		{"id":"11","body":"two","public":true,"created":{"iso8601":"2026-01-02T00:00:00+0000"},"attachments":{"values":[]}}]}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/rest/servicedeskapi/request":
+			_, _ = w.Write([]byte(requests))
+		case "/rest/servicedeskapi/request/HD-1/comment":
+			_, _ = w.Write([]byte(comments))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	items := func(t *testing.T, args ...string) []map[string]any {
+		t.Helper()
+		stdout, err := runTestCLICmd(t, srv.URL, args...)
+		if err != nil {
+			t.Fatalf("command failed: %v", err)
+		}
+		var env struct {
+			Results []map[string]any `json:"results"`
+		}
+		if err := json.Unmarshal([]byte(stdout), &env); err != nil || len(env.Results) != 2 {
+			t.Fatalf("want 2 results, got %v: %s", err, stdout)
+		}
+		return env.Results
+	}
+
+	t.Run("requests with --expand keep comments and attachments", func(t *testing.T) {
+		for _, it := range items(t, "servicedeskapi", "get-customer-requests", "--expand", "comment,attachment", "--all", "--agent", "--no-cache") {
+			if it["comments"] == nil || it["attachments"] == nil {
+				t.Errorf("expanded fields dropped: %v", it)
+			}
+		}
+	})
+	t.Run("requests without --expand drop them", func(t *testing.T) {
+		for _, it := range items(t, "servicedeskapi", "get-customer-requests", "--all", "--agent", "--no-cache") {
+			if it["comments"] != nil || it["attachments"] != nil {
+				t.Errorf("unrequested fields kept: %v", it)
+			}
+		}
+	})
+	t.Run("request comments with --expand keep body and attachments", func(t *testing.T) {
+		for _, it := range items(t, "servicedeskapi", "get-request-comments", "HD-1", "--expand", "attachment", "--all", "--agent", "--no-cache") {
+			if it["body"] == nil || it["attachments"] == nil {
+				t.Errorf("body or expanded attachments dropped: %v", it)
+			}
+		}
+	})
 }

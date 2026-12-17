@@ -19,6 +19,7 @@ var compactContext struct {
 func trackCompactContext(rootCmd *cobra.Command) {
 	pre := rootCmd.PersistentPreRunE
 	rootCmd.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
+		setCompactContextFromCmd(nil) // clear any earlier command's state first
 		if pre != nil {
 			if err := pre(cmd, args); err != nil {
 				return err
@@ -126,15 +127,22 @@ func isCommentList(items []map[string]any) bool {
 	return true
 }
 
-// keepCommentListFields preserves author, created, and body when --all --agent
-// flattens comment pages into a list.
-func keepCommentListFields(items []map[string]any, keepFields map[string]bool) {
-	if !isCommentList(items) {
-		return
+// keepRequestedListFields adds to keepFields what the user asked for in a
+// flattened list (--all, or a list response): comment author, created and body,
+// and any field named in --expand.
+func keepRequestedListFields(items []map[string]any, keepFields map[string]bool) {
+	if isCommentList(items) {
+		keepFields["author"] = true
+		keepFields["body"] = true
+		keepFields["created"] = true
 	}
-	keepFields["author"] = true
-	keepFields["body"] = true
-	keepFields["created"] = true
+	for _, item := range items {
+		for k := range item {
+			if isExpandedField(k) {
+				keepFields[k] = true
+			}
+		}
+	}
 }
 
 // extractCommentPageItems unwraps a Jira comment page envelope
