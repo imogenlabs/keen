@@ -348,7 +348,7 @@
         "internal/cli/root.go",
         "internal/cli/data_source.go"
       ],
-      "validated_outcome": "TestCompactCommentListAllAgent keeps id, author, created and body across paginated comment pages while non-comment lists still drop verbose fields; TestCompactServiceDeskExpandAgent keeps requested --expand fields and create-comment-with-attachment attachments while without --expand stays unchanged; TestWriteThroughCacheCommentPage stores both comments with no stderr warning; TestCompactFieldsRealJiraIssueShape confirms keen get KEY --agent output is unchanged.",
+      "validated_outcome": "TestCompactCommentListAllAgent keeps id, author, created and body across paginated comment pages while non-comment lists still drop verbose fields; TestCompactServiceDeskExpandAgent keeps requested --expand fields and create-comment-with-attachment attachments while without --expand stays unchanged; TestWriteThroughCacheCommentPage stores both comments with no stderr warning; TestCompactFieldsRealJiraIssueShape confirms keen get KEY --agent output is unchanged. TestCompactServiceDeskExpandAllAgent keeps --expand fields in --all lists and drops them without --expand; TestCompactExpandParsing covers comma, dotted, mixed-case and JSON --expand values.",
       "deferred_to_upstream": [
         {
           "feature": "Preserve user-requested --expand fields and comment list payloads in compact mode, and unwrap Atlassian startAt/maxResults comment pages in writeThroughCache",

@@ -45,8 +45,17 @@ func setCompactContextFromCmd(cmd *cobra.Command) {
 	if raw == "" {
 		return
 	}
+	// Some commands take --expand as JSON: a list ["a","b"] or a string "a,b".
+	parts := strings.Split(raw, ",")
+	var list []string
+	var one string
+	if json.Unmarshal([]byte(raw), &list) == nil {
+		parts = list
+	} else if json.Unmarshal([]byte(raw), &one) == nil {
+		parts = strings.Split(one, ",")
+	}
 	expanded := map[string]bool{}
-	for _, part := range strings.Split(raw, ",") {
+	for _, part := range parts {
 		part = strings.ToLower(strings.TrimSpace(part))
 		if part == "" {
 			continue

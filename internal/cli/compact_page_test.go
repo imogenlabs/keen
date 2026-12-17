@@ -68,7 +68,7 @@ func runTestCLICmd(t *testing.T, serverURL string, args ...string) (string, erro
 		t.Fatal(err)
 	}
 
-	t.Cleanup(func() { setCompactContextFromCmd(nil) })
+	defer setCompactContextFromCmd(nil) // no per-command state outlives the command
 	var flags rootFlags
 	root := newRootCmd(&flags)
 	var out bytes.Buffer
@@ -464,6 +464,8 @@ func TestCompactExpandParsing(t *testing.T) {
 		{"comment,attachment", []string{"comments", "attachments"}, []string{"description"}},
 		{"comment.attachment", []string{"comments"}, []string{"attachments"}},
 		{" Description ", []string{"description", "Description"}, []string{"comments"}},
+		{`["comment","renderedFields"]`, []string{"comments", "renderedFields"}, []string{"attachments"}},
+		{`"changelog,attachment"`, []string{"changelog", "attachments"}, []string{"comments"}},
 		{"", nil, []string{"comments", "attachments", "description"}},
 	} {
 		cmd := &cobra.Command{Use: "x"}
