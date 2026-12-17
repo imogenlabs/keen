@@ -319,6 +319,23 @@
           "reason": "A PUT or POST endpoint is often not an update or a create (archive, search, transition)."
         }
       ]
+    },
+    {
+      "id": "agent-keeps-list-payload",
+      "summary": "Keep arrays in paged Jira responses when compacting output.",
+      "reason": "KEEN-64. The single-object filter dropped comments from a page of comments, leaving only the page counts. In compactObjectFields, keep a blocked field when isPageArray recognizes an array alongside numeric startAt and maxResults.",
+      "files": [
+        "internal/cli/compact_page.go",
+        "internal/cli/compact_page_test.go",
+        "internal/cli/helpers.go"
+      ],
+      "validated_outcome": "TestCompactFieldsKeepsPagePayload preserves comment bodies and empty attachment lists on pages while still dropping description, comments and attachments from a single issue.",
+      "deferred_to_upstream": [
+        {
+          "feature": "Distinguish paged lists from single objects in compact output",
+          "reason": "The same field can hold the requested list on a page and extra detail on an issue."
+        }
+      ]
     }
   ]
 }
