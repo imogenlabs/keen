@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `keen issue comment get --all` now keeps each comment's author, created timestamp, and body when you use `--agent` or `--compact`.
+- Service Desk commands with `--expand` (and `servicedeskapi create-comment-with-attachment`) now keep the expanded comments and attachments when you use `--agent` or `--compact`.
+- Reading Jira comment pages no longer prints a bogus `1/1 comment items skipped` cache warning and now stores each comment in the local cache.
+
 ## [1.9.2] - 2026-12-17
 
 ### Fixed

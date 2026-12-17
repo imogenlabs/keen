@@ -1264,6 +1264,7 @@ func compactListFields(items []map[string]any) json.RawMessage {
 			}
 		}
 	}
+	keepCommentListFields(items, keepFields)
 
 	filtered := make([]map[string]any, 0, len(items))
 	for _, item := range items {
@@ -1322,7 +1323,7 @@ func isCompactScalar(v any) bool {
 func compactObjectFields(obj map[string]any) json.RawMessage {
 	compact := map[string]any{}
 	for k, v := range obj {
-		if !compactVerboseObjectFields[k] || isPageArray(obj, v) {
+		if keepCompactObjectField(obj, k, v) {
 			compact[k] = v
 		}
 	}

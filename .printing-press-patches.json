@@ -336,6 +336,25 @@
           "reason": "The same field can hold the requested list on a page and extra detail on an issue."
         }
       ]
+    },
+    {
+      "id": "agent-keeps-requested-details",
+      "summary": "Keep comment bodies/authors on --all --agent, preserve --expand fields and create-comment-with-attachment attachments in compact mode, and unwrap Jira comment pages in write-through cache.",
+      "reason": "KEEN-65. Flattening comment pages with --all routed them through compactListFields which dropped body and author; compactObjectFields dropped expanded Service Desk comments/attachments and create-comment-with-attachment attachments; writeThroughCache did not unwrap startAt/maxResults comment pages and logged a bogus skipped-items warning.",
+      "files": [
+        "internal/cli/compact_page.go",
+        "internal/cli/compact_page_test.go",
+        "internal/cli/helpers.go",
+        "internal/cli/root.go",
+        "internal/cli/data_source.go"
+      ],
+      "validated_outcome": "TestCompactCommentListAllAgent keeps id, author, created and body across paginated comment pages while non-comment lists still drop verbose fields; TestCompactServiceDeskExpandAgent keeps requested --expand fields and create-comment-with-attachment attachments while without --expand stays unchanged; TestWriteThroughCacheCommentPage stores both comments with no stderr warning; TestCompactFieldsRealJiraIssueShape confirms keen get KEY --agent output is unchanged.",
+      "deferred_to_upstream": [
+        {
+          "feature": "Preserve user-requested --expand fields and comment list payloads in compact mode, and unwrap Atlassian startAt/maxResults comment pages in writeThroughCache",
+          "reason": "Compact mode should never strip fields the user explicitly requested or the body of a comment list, and write-through caching should recognize Atlassian paged comment envelopes."
+        }
+      ]
     }
   ]
 }
