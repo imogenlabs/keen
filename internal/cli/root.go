@@ -431,6 +431,7 @@ Run 'keen doctor' to verify auth and connectivity.`,
 	addCompatCommands(rootCmd, flags)
 	markDeprecatedCommands(rootCmd)
 	addOutputSummaryFlag(rootCmd, flags)
+	trackCompactContext(rootCmd)
 	dropMisleadingWriteAliases(rootCmd) // KEEN-63: `issue update` ran archive
 
 	return rootCmd

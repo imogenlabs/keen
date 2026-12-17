@@ -231,7 +231,10 @@ func writeThroughCache(ctx context.Context, resourceType string, data json.RawMe
 		var envelope map[string]json.RawMessage
 		if json.Unmarshal(data, &envelope) == nil {
 			matchedListEnvelope := false
-			if extracted, ok := extractWriteThroughListItems(envelope); ok {
+			if extracted, ok := extractCommentPageItems(envelope); ok {
+				matchedListEnvelope = true
+				items = extracted
+			} else if extracted, ok := extractWriteThroughListItems(envelope); ok {
 				matchedListEnvelope = true
 				items = extracted
 			}
