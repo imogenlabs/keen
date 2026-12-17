@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.3] - 2026-12-17
+
 ### Fixed
 - `keen issue comment get --all` now keeps each comment's author, created timestamp, and body when you use `--agent` or `--compact`.
-- Service Desk commands with `--expand` (and `servicedeskapi create-comment-with-attachment`) now keep the expanded comments and attachments when you use `--agent` or `--compact`.
+- With `--agent` or `--compact`, Service Desk `--expand comment` and `--expand attachment`, `--expand all`, and any `--expand` that names a top-level field now keep what you expanded, and `servicedeskapi create-comment-with-attachment` keeps its attachments.
 - `keen issue comment get` no longer prints a bogus `1/1 comment items skipped` cache warning and now stores each comment in the local cache.
 
 ## [1.9.2] - 2026-12-17
