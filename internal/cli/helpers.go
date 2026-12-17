@@ -1322,7 +1322,7 @@ func isCompactScalar(v any) bool {
 func compactObjectFields(obj map[string]any) json.RawMessage {
 	compact := map[string]any{}
 	for k, v := range obj {
-		if !compactVerboseObjectFields[k] {
+		if !compactVerboseObjectFields[k] || isPageArray(obj, v) {
 			compact[k] = v
 		}
 	}
