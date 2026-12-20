@@ -31,14 +31,18 @@ keen search "sprint bug" --type issue --data-source local
 Fetch the comments while online, then use the same issue key offline.
 
 ```bash
-keen issue comment get PROJ-42 --all --data-source live --agent
+keen issue comment get PROJ-42 --all --data-source live --no-cache --agent
 keen issue comment get PROJ-42 --data-source local --agent
 ```
 
-Each page you read adds its items to the local copy. Use `--all` to fetch every
-page. Local reads and network fallback return only comments saved for that
-issue. If keen cannot tell which issue an older comment belongs to, it leaves
-it out. Run the first command again to refresh the list.
+Local reads and network fallback show only comments saved for that issue.
+If keen has no saved comments for it, even after an empty response, it reports
+no local data.
+
+Use the first command to see current comments after an edit or deletion.
+It updates the comments it receives. Deleted comments can remain in the local
+copy. If `--all` stops at the 100-page limit, use `--start-at` with the number
+of comments already fetched to continue.
 
 ## Reports on synced data
 
