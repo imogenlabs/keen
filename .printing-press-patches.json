@@ -6,6 +6,20 @@
   "base_generator_output": "ref refs/regen/base on GitHub (regenerate with scripts/regen/regen.sh)",
   "patches": [
     {
+      "id": "issue-fields-sprint-board-and-context-json",
+      "summary": "Accept field names or JSON arrays for issue searches and bulk reads, allow --board-id on both sprint list commands, and keep JSON context warnings in the result.",
+      "reason": "KEEN-67. Read commands required different field formats, sprint lists required a positional board ID, and duplicate warnings broke JSON parsing when streams were combined.",
+      "files": [
+        "internal/cli/issue_fields.go",
+        "internal/cli/issue_bulk-fetch.go",
+        "internal/cli/jira-cloud-platform-search_and-reconsile-issues-using-jql-post.go",
+        "internal/cli/agile_get-all-sprints.go",
+        "internal/cli/context.go",
+        "internal/cli/cli_inputs_test.go"
+      ],
+      "validated_outcome": "TestCLIInputFields checks request bodies, defaults and invalid input. TestCLIInputBoardID checks both commands and conflicting inputs. TestCLIInputContextWarnings checks JSON, agent, selected fields and human output without GitHub credentials."
+    },
+    {
       "id": "compact-summary-field",
       "summary": "Add 'summary' to compact keep-fields allow-list.",
       "reason": "Jira issue search with --agent returned only 'id' because 'summary' wasn't in the keep-fields map. Also added field promotion from nested 'fields' sub-object to flatten Jira issue responses.",

@@ -76,8 +76,9 @@ keen context PROJ-42 --budget 4000 --agent --select issue,comments,budget
 The bundle stays under `--budget` tokens (default 8000, about four characters each). The issue
 always goes in; its description gets at most half the budget. Then come the parent, GitHub work,
 linked issues and sub-tasks, the three newest comments, Confluence pages and older comments.
-Anything that does not fit is listed under `budget.omitted` with its size and the reason. A part
-that cannot be read (no GitHub token, a page you cannot see) is a warning; the rest still comes back.
+Anything that does not fit is listed under `budget.omitted` with its size and the reason.
+If a source is unavailable, the rest of the bundle still comes back. With `--agent` or
+`--json`, look in `warnings` for details. Include `warnings` in `--select` to keep them.
 
 ## Keeping Output Small
 

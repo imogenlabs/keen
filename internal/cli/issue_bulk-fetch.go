@@ -58,10 +58,10 @@ func newIssueBulkFetchCmd(flags *rootFlags) *cobra.Command {
 					}
 					body["expand"] = parsedExpand
 				}
-				if bodyFields != "" {
-					var parsedFields any
-					if err := json.Unmarshal([]byte(bodyFields), &parsedFields); err != nil {
-						return fmt.Errorf("parsing --fields JSON: %w", err)
+				if cmd.Flags().Changed("fields") {
+					parsedFields, err := parseIssueFields(bodyFields)
+					if err != nil {
+						return err
 					}
 					body["fields"] = parsedFields
 				}
@@ -220,7 +220,7 @@ func newIssueBulkFetchCmd(flags *rootFlags) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&bodyExpand, "expand", "", "Use [expand](#expansion) to include additional information about issues in the response.")
-	cmd.Flags().StringVar(&bodyFields, "fields", "", "A list of fields to return for each issue, use it to retrieve a subset of fields.")
+	cmd.Flags().StringVar(&bodyFields, "fields", "", issueFieldsHelp)
 	cmd.Flags().BoolVar(&bodyFieldsByKeys, "fields-by-keys", false, "Reference fields by their key (rather than ID). The default is `false`.")
 	cmd.Flags().StringVar(&bodyIssueIdsOrKeys, "issue-ids-or-keys", "", "An array of issue IDs or issue keys to fetch. You can mix issue IDs and keys in the same query.")
 	cmd.Flags().StringVar(&bodyProperties, "properties", "", "A list of issue property keys of issue properties to be included in the results.")

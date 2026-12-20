@@ -137,11 +137,11 @@ silently. A part that cannot be read is a warning; the rest is still returned.`,
 			if err != nil {
 				return err
 			}
-			for _, w := range b.Warnings {
-				fmt.Fprintln(cmd.ErrOrStderr(), "warning:", w)
-			}
 			if flags.asJSON {
 				return printJSONFiltered(cmd.OutOrStdout(), b, contextOutputFlags(flags))
+			}
+			for _, w := range b.Warnings {
+				fmt.Fprintln(cmd.ErrOrStderr(), "warning:", w)
 			}
 			return printContext(cmd.OutOrStdout(), b)
 		},
