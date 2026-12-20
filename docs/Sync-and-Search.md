@@ -26,6 +26,20 @@ keen search "sprint bug" --type issue --data-source local
 | `live` | Atlassian only |
 | `local` | The synced copy only, with no network calls |
 
+## Read comments offline
+
+Fetch the comments while online, then use the same issue key offline.
+
+```bash
+keen issue comment get PROJ-42 --all --data-source live --agent
+keen issue comment get PROJ-42 --data-source local --agent
+```
+
+Each page you read adds its items to the local copy. Use `--all` to fetch every
+page. Local reads and network fallback return only comments saved for that
+issue. If keen cannot tell which issue an older comment belongs to, it leaves
+it out. Run the first command again to refresh the list.
+
 ## Reports on synced data
 
 ```bash

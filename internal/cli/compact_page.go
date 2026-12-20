@@ -119,9 +119,19 @@ func keepCompactObjectField(obj map[string]any, key string, value any) bool {
 	return false
 }
 
-// isCommentList reports whether every item in a flattened list response has
-// the Jira / Service Desk comment shape (id, body, created).
+// Endpoint identity survives flattening even when an attachment-only comment
+// has no body or Confluence supplies a version instead of a creation date.
 func isCommentList(items []map[string]any) bool {
+	switch compactContext.endpoint {
+	case "comment.get", "comment.get-by-ids", "servicedeskapi.get-request-comments",
+		"children.get-footer-comment", "children.get-inline-comment":
+		return true
+	}
+	if strings.HasPrefix(compactContext.endpoint, "footer-comments.") ||
+		strings.HasPrefix(compactContext.endpoint, "inline-comments.") {
+		return true
+	}
+	// Keep the existing fallback for unannotated results.
 	if len(items) == 0 {
 		return false
 	}
@@ -157,23 +167,13 @@ func keepRequestedListFields(items []map[string]any, keepFields map[string]bool)
 	}
 }
 
-// extractCommentPageItems unwraps a Jira comment page envelope
-// ({"startAt":..., "maxResults":..., "comments":[...]}) for writeThroughCache
-// so each comment is stored individually without a skipped-items warning.
-func extractCommentPageItems(envelope map[string]json.RawMessage) ([]json.RawMessage, bool) {
-	commentsRaw, hasComments := envelope["comments"]
-	startRaw, hasStart := envelope["startAt"]
-	limitRaw, hasLimit := envelope["maxResults"]
-	if !hasComments || !hasStart || !hasLimit {
-		return nil, false
+// A flattened list has lost its wrapper. Translate only expansions that name
+// the array actually being flattened, leaving ordinary dotted paths alone.
+func expandListItems(wrapper string) {
+	for field := range compactContext.expand {
+		if rest, ok := strings.CutPrefix(field, strings.ToLower(wrapper)+"."); ok {
+			key, _, _ := strings.Cut(rest, ".")
+			compactContext.expand[key] = true
+		}
 	}
-	var start, limit float64
-	if json.Unmarshal(startRaw, &start) != nil || json.Unmarshal(limitRaw, &limit) != nil {
-		return nil, false
-	}
-	items, ok := decodeWriteThroughArray(commentsRaw)
-	if !ok || !writeThroughArrayItemsAreObjects(items) {
-		return nil, false
-	}
-	return items, true
 }

@@ -521,7 +521,7 @@ func syncResource(ctx context.Context, c interface {
 
 		// Try to extract items from the response.
 		// Strategy: try array first, then common wrapper keys.
-		items, nextCursor, hasMore := extractPageItems(data, pageSize.cursorParam)
+		items, nextCursor, hasMore := extractPageItems(data, &pageSize)
 
 		// Page-int paginator fallback: when the API paginates by integer
 		// ?page=N and emits no body cursor, treat a full page as a signal
@@ -564,7 +564,7 @@ func syncResource(ctx context.Context, c interface {
 		// "primary_key_unresolved" the first time any single item
 		// fails, and the F4b "stored_count_zero_after_extraction"
 		// probe when extraction succeeded but rows still didn't land.
-		stored, extractFailures, err := upsertResourceBatch(db, resource, items)
+		stored, extractFailures, err := upsertResourceBatch(db, resource, "", items)
 		if err != nil {
 			if !humanFriendly {
 				fmt.Fprintln(syncEvents, syncErrorJSON(resource, "", err))
@@ -657,7 +657,7 @@ func syncResource(ctx context.Context, c interface {
 		if !resourceSupportsPagination(resource) {
 			break
 		}
-		if !hasMore || len(items) < pageSize.limit {
+		if !hasMore || (nextCursor == "" && len(items) < pageSize.limit) {
 			break
 		}
 		if nextCursor == "" {
@@ -1184,7 +1184,7 @@ func syncResourceFieldSelector(resource string) (string, string) {
 // 2. Common wrapper keys: "data", "results", "items", "records", "nodes", "entries"
 // 3. JSend-style nested data envelopes: {"data":{"<resource>":[...]}}
 // It also extracts the next cursor from common response fields.
-func extractPageItems(data json.RawMessage, cursorParam string) ([]json.RawMessage, string, bool) {
+func extractPageItems(data json.RawMessage, page *paginationDefaults) ([]json.RawMessage, string, bool) {
 	// Strategy 1: direct array
 	var items []json.RawMessage
 	if err := json.Unmarshal(data, &items); err == nil {
@@ -1197,6 +1197,15 @@ func extractPageItems(data json.RawMessage, cursorParam string) ([]json.RawMessa
 		return nil, "", false
 	}
 
+	if items, offset, ok := atlassianPage(envelope); ok {
+		page.cursorParam = offset
+		if offset == "startAt" {
+			page.limitParam = "maxResults"
+		}
+		next, more := nextListOffset(envelope, offset, len(items))
+		return items, next, more
+	}
+	cursorParam := page.cursorParam
 	if items, ok := extractItemsByKnownKeys(envelope); ok {
 		nextCursor, hasMore := extractPaginationFromEnvelope(envelope, cursorParam)
 		return items, nextCursor, hasMore
@@ -1476,6 +1485,9 @@ func extractPaginationFromEnvelope(envelope map[string]json.RawMessage, cursorPa
 func nextCursorFromLinks(envelope map[string]json.RawMessage, cursorParam string) string {
 	rawLinks, ok := envelope["links"]
 	if !ok {
+		rawLinks, ok = envelope["_links"]
+	}
+	if !ok {
 		return ""
 	}
 	var links map[string]json.RawMessage
@@ -1543,9 +1555,9 @@ type discriminatorDispatch struct {
 
 var discriminatorDispatchers = map[string]discriminatorDispatch{}
 
-func upsertResourceBatch(db *store.Store, resource string, items []json.RawMessage) (int, int, error) {
+func upsertResourceBatch(db *store.Store, resource, listPath string, items []json.RawMessage) (int, int, error) {
 	if _, ok := discriminatorDispatchers[resource]; !ok {
-		return db.UpsertBatch(resource, items)
+		return db.UpsertListBatch(resource, listPath, items)
 	}
 
 	grouped := map[string][]json.RawMessage{}
@@ -1564,7 +1576,7 @@ func upsertResourceBatch(db *store.Store, resource string, items []json.RawMessa
 
 	var stored, extractFailures int
 	for _, target := range order {
-		targetStored, targetExtractFailures, err := db.UpsertBatch(target, grouped[target])
+		targetStored, targetExtractFailures, err := db.UpsertListBatch(target, listPath, grouped[target])
 		if err != nil {
 			return stored, extractFailures + targetExtractFailures, err
 		}
@@ -3322,7 +3334,7 @@ func syncDependentResource(ctx context.Context, c interface {
 				break
 			}
 
-			items, nextCursor, hasMore := extractPageItems(data, pageSize.cursorParam)
+			items, nextCursor, hasMore := extractPageItems(data, &pageSize)
 
 			// Page-int paginator fallback: mirrors syncResource so dependent
 			// resources on integer ?page=N APIs also advance past page 1.
@@ -3363,7 +3375,7 @@ func syncDependentResource(ctx context.Context, c interface {
 				}
 			}
 
-			stored, extractFailures, err := upsertResourceBatch(db, dep.Name, items)
+			stored, extractFailures, err := upsertResourceBatch(db, dep.Name, path, items)
 			if err != nil {
 				if humanFriendly {
 					fmt.Fprintf(os.Stderr, "\n  %s: upsert error for parent %s: %v\n", dep.Name, parentID, err)
@@ -3421,7 +3433,7 @@ func syncDependentResource(ctx context.Context, c interface {
 			if !resourceSupportsPagination(dep.Name) {
 				break
 			}
-			if !hasMore || len(items) < pageSize.limit {
+			if !hasMore || (nextCursor == "" && len(items) < pageSize.limit) {
 				break
 			}
 			if nextCursor == "" {

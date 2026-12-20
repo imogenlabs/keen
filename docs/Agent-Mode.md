@@ -79,6 +79,18 @@ linked issues and sub-tasks, the three newest comments, Confluence pages and old
 Anything that does not fit is listed under `budget.omitted` with its size and the reason. A part
 that cannot be read (no GitHub token, a page you cannot see) is a warning; the rest still comes back.
 
+## Read a comment thread
+
+```bash
+keen issue comment get PROJ-42 --all --agent
+keen footer-comments get --body-format storage --all --agent
+```
+
+Compact output keeps the text of each comment, even when another comment
+contains only an attachment. It also keeps fields you request with `--expand`.
+For example, `keen workflows search --expand values.transitions --all --agent`
+keeps the transitions on each workflow.
+
 ## Keeping Output Small
 
 Every byte keen prints lands in the agent's context. Three ways to cut it:
