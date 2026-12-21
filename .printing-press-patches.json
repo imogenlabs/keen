@@ -374,6 +374,23 @@
         "internal/store/store.go"
       ],
       "validated_outcome": "TestAtlassianList tests cover page extraction, sync offsets, Service Desk metadata, comment IDs, local and fallback isolation, repeated IDs across parents, older unscoped records, 201 rows, two-page comment lists and values.transitions. Existing single-issue compact tests pass."
+    },
+    {
+      "id": "scoped-list-refresh",
+      "summary": "Reconcile complete offset lists, remember empty results, and refresh Jira comment lists after writes and lookups.",
+      "reason": "KEEN-68. Stale list rows survived complete reads. A quoted policy index created before its column also prevented deletion after reopening the database.",
+      "files": [
+        "internal/cli/data_source.go",
+        "internal/cli/issue_comment_add.go",
+        "internal/cli/issue_comment_delete.go",
+        "internal/cli/issue_comment_update.go",
+        "internal/cli/list_freshness.go",
+        "internal/cli/list_freshness_test.go",
+        "internal/store/list_items.go",
+        "internal/store/list_items_test.go",
+        "internal/store/store.go"
+      ],
+      "validated_outcome": "TestListFreshnessRead and TestListFreshnessComment verify parent isolation, complete and incomplete reads, empty results, comment mutations and lookups. TestDeleteCommentAfterEdits and TestRepairLegacyListIndex verify integrity, preservation and deletion after reopen."
     }
   ]
 }

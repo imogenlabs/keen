@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Offline comments stay with their issue. A complete refresh removes deleted comments and remembers when an issue has none. Adding, editing, or deleting a comment in keen updates the saved list.
+- List reads and sync save individual items across more Jira and Service Desk pages. Agent output keeps comment bodies and requested fields across pages.
+- Issue searches and bulk reads accept `--fields summary,status` as well as JSON arrays. Sprint lists accept `--board-id` or a positional board ID.
+- `keen context --agent` and `--json` keep warnings inside the JSON so scripts can parse the result even when a source is unavailable.
+
 ## [1.9.3] - 2026-12-17
 
 ### Fixed

@@ -56,6 +56,9 @@ func newIssueCommentDeleteCmd(flags *rootFlags) *cobra.Command {
 					}
 				}
 			}
+			if !flags.dryRun && statusCode >= 200 && statusCode < 300 && partialFailure == nil {
+				removeIssueComment(cmd.Context(), path, args[1])
+			}
 			if wantsHumanTable(cmd.OutOrStdout(), flags) {
 				// Check if response contains an array (directly or wrapped in "data")
 				var items []map[string]any
