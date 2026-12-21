@@ -504,11 +504,12 @@ func resolveLocal(ctx context.Context, flags *rootFlags, hintWriter io.Writer, r
 	defer db.Close()
 
 	scope := flags.listPath(path)
-	if flags != nil && (!isList || scope == "") {
+	prov := localProvenance(db, resourceType, reason)
+	// A live read can populate a scoped list without running sync. Only
+	// report the age of a sync when the resource has a matching record.
+	if flags != nil && (!isList || scope == "" || prov.SyncedAt != nil) {
 		emitSyncHints(hintWriter, db, resourceType, flags.maxAge)
 	}
-
-	prov := localProvenance(db, resourceType, reason)
 
 	// Warn if endpoint had filters that local reads can't reproduce
 	if len(params) > 0 {

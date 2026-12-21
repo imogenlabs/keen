@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"keen/internal/client"
 	"keen/internal/config"
@@ -169,4 +170,30 @@ func TestListFreshnessPartialPages(t *testing.T) {
 			t.Fatalf("lost saved comment, %d rows, %v", len(rows), err)
 		}
 	}
+}
+
+func TestListFreshnessAgeHint(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	db := listTestStore(t)
+	if _, _, err := db.RefreshList("comment", commentPath, []json.RawMessage{}); err != nil {
+		t.Fatal(err)
+	}
+	check := func(maxAge time.Duration, want bool) {
+		t.Helper()
+		var hint strings.Builder
+		_, _, err := resolveLocal(t.Context(), &rootFlags{maxAge: maxAge}, &hint, "comment", true, commentPath, nil, "user_requested")
+		if err != nil || strings.Contains(hint.String(), "--max-age") != want || (!want && hint.Len() != 0) {
+			t.Errorf("maxAge=%v, hint=%q, error=%v", maxAge, hint.String(), err)
+		}
+	}
+	check(time.Minute, false)
+	if err := db.SaveSyncState("comment", "", 1); err != nil {
+		t.Fatal(err)
+	}
+	check(time.Hour, false)
+	if _, err := db.DB().Exec("UPDATE sync_state SET last_synced_at=? WHERE resource_type='comment'", time.Now().Add(-2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	check(time.Hour, true)
+	check(0, false)
 }

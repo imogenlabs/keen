@@ -390,7 +390,7 @@
         "internal/store/list_items_test.go",
         "internal/store/store.go"
       ],
-      "validated_outcome": "TestListFreshnessRead and TestListFreshnessComment verify parent isolation, complete and incomplete reads, empty results, comment mutations and lookups. TestDeleteCommentAfterEdits and TestRepairLegacyListIndex verify integrity, preservation and deletion after reopen."
+      "validated_outcome": "TestListFreshnessRead and TestListFreshnessComment verify parent isolation, complete and incomplete reads, empty results, comment mutations and lookups. TestListFreshnessAgeHint verifies --max-age with and without a sync record. TestDeleteCommentAfterEdits and TestRepairLegacyListIndex verify integrity, preservation and deletion after reopen."
     }
   ]
 }

@@ -37,7 +37,9 @@ keen issue comment get PROJ-42 --data-source local --agent
 
 Offline reads and network fallback show only comments saved for that issue.
 An issue with no comments returns `[]` after a complete refresh. If you have
-never fetched the list, keen tells you how to save it.
+never fetched the list, keen tells you how to save it. When a sync record
+exists, `--max-age` warns if that sync is too old. Use `--max-age 0` to
+turn off the warning.
 
 Run the first command again to pick up changes made in Jira. A complete
 refresh removes deleted comments. A partial refresh keeps the other saved
