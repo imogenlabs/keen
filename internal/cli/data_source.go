@@ -110,7 +110,12 @@ func resolveRead(ctx context.Context, c *client.Client, flags *rootFlags, resour
 		data, err := c.GetWithHeaders(ctx, path, params, headers)
 		if err == nil {
 			if isList {
-				writeThroughList(ctx, resourceType, flags.listPath(path), data)
+				scope := flags.listPath(path)
+				read := newListRead(c, scope, params)
+				read.observe(data)
+				writeThroughList(ctx, resourceType, scope, data, read)
+			} else if resourceType == "comment" && strings.HasPrefix(path, "/rest/api/3/issue/") && strings.Contains(path, "/comment/") {
+				cacheIssueComment(ctx, commentListPath(path), data)
 			} else if flags.dataSource != "live" {
 				writeThroughCache(ctx, resourceType, data)
 			}
@@ -143,9 +148,10 @@ func resolvePaginatedRead(ctx context.Context, c *client.Client, flags *rootFlag
 		return data, attachFreshness(prov, flags), err
 
 	default: // live or auto
-		data, err := paginatedGet(ctx, c, path, params, headers, fetchAll, cursorParam, paginationType, limitParam, nextCursorPath, hasMoreField)
+		read := newListRead(c, flags.listPath(path), params)
+		data, err := paginatedGet(ctx, read, path, params, headers, fetchAll, cursorParam, paginationType, limitParam, nextCursorPath, hasMoreField)
 		if err == nil {
-			writeThroughList(ctx, resourceType, flags.listPath(path), data)
+			writeThroughList(ctx, resourceType, flags.listPath(path), data, read)
 			return data, attachFreshness(DataProvenance{Source: "live"}, flags), nil
 		}
 		if flags.dataSource == "live" || !isNetworkError(err) {
@@ -205,10 +211,10 @@ var writeThroughNestedEnvelopeKeys = []string{"data", "Data", "result", "Result"
 // FTS search covers everything the user has looked up — not just explicit syncs.
 // Best-effort: failures are silently ignored (the live result already succeeded).
 func writeThroughCache(ctx context.Context, resourceType string, data json.RawMessage) {
-	writeThroughList(ctx, resourceType, "", data)
+	writeThroughList(ctx, resourceType, "", data, nil)
 }
 
-func writeThroughList(ctx context.Context, resourceType, listPath string, data json.RawMessage) {
+func writeThroughList(ctx context.Context, resourceType, listPath string, data json.RawMessage, read *listRead) {
 	db, err := store.OpenWithContext(ctx, defaultDBPath("keen"))
 	if err != nil {
 		return
@@ -219,7 +225,7 @@ func writeThroughList(ctx context.Context, resourceType, listPath string, data j
 	var items []json.RawMessage
 
 	// Try direct array first
-	if json.Unmarshal(data, &items) != nil || len(items) == 0 {
+	if json.Unmarshal(data, &items) != nil {
 		items = nil
 		// Try object — check for common envelope patterns (results, data, items)
 		var envelope map[string]json.RawMessage
@@ -232,9 +238,7 @@ func writeThroughList(ctx context.Context, resourceType, listPath string, data j
 				matchedListEnvelope = true
 				items = extracted
 			}
-			if matchedListEnvelope && len(items) == 0 {
-				return
-			}
+
 			// Single object detail response: let UpsertBatch's existing
 			// resourceIDFieldOverrides mechanism resolve the primary key.
 			// Guarding on envelope["id"] dropped any API whose PK is named
@@ -281,7 +285,11 @@ func writeThroughList(ctx context.Context, resourceType, listPath string, data j
 		}
 	}
 
-	if len(items) > 0 {
+	if read != nil && read.complete && read.count == len(items) {
+		_, _, _ = db.RefreshList(resourceType, listPath, items)
+	} else if len(items) > 0 && read == nil && resourceType == "comment" {
+		_, _, _ = db.RefreshCommentIDs(items)
+	} else if len(items) > 0 {
 		_, _, _ = db.UpsertListBatch(resourceType, listPath, items)
 	}
 }
@@ -496,11 +504,12 @@ func resolveLocal(ctx context.Context, flags *rootFlags, hintWriter io.Writer, r
 	defer db.Close()
 
 	scope := flags.listPath(path)
-	if flags != nil && (!isList || scope == "") {
+	prov := localProvenance(db, resourceType, reason)
+	// A live read can populate a scoped list without running sync. Only
+	// report the age of a sync when the resource has a matching record.
+	if flags != nil && (!isList || scope == "" || prov.SyncedAt != nil) {
 		emitSyncHints(hintWriter, db, resourceType, flags.maxAge)
 	}
-
-	prov := localProvenance(db, resourceType, reason)
 
 	// Warn if endpoint had filters that local reads can't reproduce
 	if len(params) > 0 {
@@ -511,6 +520,9 @@ func resolveLocal(ctx context.Context, flags *rootFlags, hintWriter io.Writer, r
 		var raw []json.RawMessage
 		if scope != "" {
 			raw, err = db.ListByPath(scope)
+			if err == nil && raw != nil && len(raw) == 0 {
+				return json.RawMessage("[]"), prov, nil
+			}
 		} else {
 			raw, err = db.List(resourceType, 0)
 		}

@@ -1815,6 +1815,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	migrations := []string{
 		`CREATE TABLE IF NOT EXISTS resources (
 			id TEXT NOT NULL,
+			atlassian_access_policies_id TEXT,
 			resource_type TEXT NOT NULL,
 			data JSON NOT NULL,
 			synced_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -2235,7 +2236,10 @@ func (s *Store) migrate(ctx context.Context) error {
 			"data" JSON NOT NULL,
 			"synced_at" DATETIME DEFAULT CURRENT_TIMESTAMP
 		)`,
-		`CREATE INDEX IF NOT EXISTS "idx_resources_atlassian_access_policies_id" ON "resources"("atlassian_access_policies_id")`,
+		// Older fresh databases indexed a quoted literal before backfill added
+		// the column. Rebuild once under a distinct name without losing rows.
+		`DROP INDEX IF EXISTS idx_resources_atlassian_access_policies_id`,
+		`CREATE INDEX IF NOT EXISTS idx_resources_policy_id ON resources(atlassian_access_policies_id)`,
 		`CREATE TABLE IF NOT EXISTS "validate" (
 			"id" TEXT PRIMARY KEY,
 			"atlassian_access_policies_id" TEXT,
@@ -29714,6 +29718,10 @@ func (s *Store) UpsertBatch(resourceType string, items []json.RawMessage) (int, 
 
 // UpsertListBatch saves scoped rows in the same transaction as the search index.
 func (s *Store) UpsertListBatch(resourceType, listPath string, items []json.RawMessage) (int, int, error) {
+	return s.saveList(resourceType, listPath, items, mergeList)
+}
+
+func (s *Store) saveList(resourceType, listPath string, items []json.RawMessage, mode listWriteMode) (int, int, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	tx, err := s.db.Begin()
@@ -29722,6 +29730,11 @@ func (s *Store) UpsertListBatch(resourceType, listPath string, items []json.RawM
 	}
 	defer tx.Rollback()
 
+	if mode == replaceList {
+		if err := beginSnapshot(tx, listPath); err != nil {
+			return 0, 0, err
+		}
+	}
 	var stored, skippedCount, extractFailures, typedFailures int
 	for i, item := range items {
 		var obj map[string]any
@@ -29754,7 +29767,11 @@ func (s *Store) UpsertListBatch(resourceType, listPath string, items []json.RawM
 			// landed in earlier loop iterations.
 			return stored, extractFailures, fmt.Errorf("upserting %s/%s: %w", resourceType, id, err)
 		}
-		if listPath != "" {
+		if mode == refreshCommentIDs {
+			if _, err := tx.Exec(updateKnownComment, string(item), id); err != nil {
+				return stored, extractFailures, fmt.Errorf("refreshing cached comment: %w", err)
+			}
+		} else if listPath != "" {
 			if _, err := tx.Exec(upsertListItem, listPath, id, string(item)); err != nil {
 				return stored, extractFailures, fmt.Errorf("caching list item: %w", err)
 			}
