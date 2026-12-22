@@ -12,17 +12,28 @@ import (
 )
 
 func newAgileGetAllSprintsCmd(flags *rootFlags) *cobra.Command {
+	var boardID int
 	var flagStartAt int
 	var flagMaxResults int
 	var flagState string
 	var flagAll bool
 
 	cmd := &cobra.Command{
-		Use:         "get-all-sprints <boardId>",
+		Use:         "get-all-sprints [boardId]",
+		Args:        cobra.MaximumNArgs(1),
 		Short:       "Returns all sprints from a board, for a given board ID. This only includes sprints that the user has permission to view.",
 		Example:     "  keen agile get-all-sprints 42",
 		Annotations: map[string]string{"pp:endpoint": "agile.get-all-sprints", "pp:method": "GET", "pp:path": "/rest/agile/1.0/board/{boardId}/sprint", "mcp:read-only": "true"},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.Flags().Changed("board-id") {
+				if len(args) != 0 {
+					return usageErr(fmt.Errorf("provide the board ID once, either as an argument or with --board-id"))
+				}
+				if boardID <= 0 {
+					return usageErr(fmt.Errorf("--board-id must be a positive integer"))
+				}
+				args = []string{fmt.Sprint(boardID)}
+			}
 			if len(args) == 0 {
 				return cmd.Help()
 			}
@@ -85,6 +96,7 @@ func newAgileGetAllSprintsCmd(flags *rootFlags) *cobra.Command {
 			return printOutputWithFlags(cmd.OutOrStdout(), data, flags)
 		},
 	}
+	cmd.Flags().IntVar(&boardID, "board-id", 0, "Board ID, as an alternative to the positional argument.")
 	cmd.Flags().IntVar(&flagStartAt, "start-at", 0, "The starting index of the returned sprints. Base index: 0.")
 	cmd.Flags().IntVar(&flagMaxResults, "max-results", 0, "The maximum number of sprints to return per page. See the 'Pagination' section at the top of this page for more details.")
 	cmd.Flags().StringVar(&flagState, "state", "", "Filters results to sprints in specified states. Valid values: future, active, closed.")

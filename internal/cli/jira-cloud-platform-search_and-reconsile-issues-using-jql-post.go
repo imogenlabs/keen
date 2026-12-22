@@ -60,10 +60,10 @@ func newJiraCloudPlatformSearchAndReconsileIssuesUsingJqlPostCmd(flags *rootFlag
 					}
 					body["expand"] = bodyExpand
 				}
-				if bodyFields != "" {
-					var parsedFields any
-					if err := json.Unmarshal([]byte(bodyFields), &parsedFields); err != nil {
-						return fmt.Errorf("parsing --fields JSON: %w", err)
+				if cmd.Flags().Changed("fields") {
+					parsedFields, err := parseIssueFields(bodyFields)
+					if err != nil {
+						return err
 					}
 					body["fields"] = parsedFields
 				}
@@ -234,7 +234,7 @@ func newJiraCloudPlatformSearchAndReconsileIssuesUsingJqlPostCmd(flags *rootFlag
 		},
 	}
 	cmd.Flags().StringVar(&bodyExpand, "expand", "", "Use [expand](#expansion) to include additional information about issues in the response.")
-	cmd.Flags().StringVar(&bodyFields, "fields", "", "A list of fields to return for each issue. Use it to retrieve a subset of fields.")
+	cmd.Flags().StringVar(&bodyFields, "fields", "", issueFieldsHelp)
 	cmd.Flags().BoolVar(&bodyFieldsByKeys, "fields-by-keys", false, "Reference fields by their key (rather than ID). The default is `false`.")
 	cmd.Flags().BoolVar(&bodyIncludeArchivedProjects, "include-archived-projects", false, "Whether to also return issues that belong to archived projects. Archived projects are excluded by default.")
 	cmd.Flags().StringVar(&bodyJql, "jql", "", "A [JQL](https://confluence.atlassian.com/x/egORLQ) expression.")

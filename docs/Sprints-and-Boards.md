@@ -20,7 +20,10 @@ keen agile get-issues-for-backlog 42 --agent
 
 ```bash
 # List sprints (active, future, closed)
-keen agile get-all-sprints 42 --state active,future --agent
+keen agile get-all-sprints --board-id 42 --state active,future --agent
+
+# The shortcut also accepts the board ID as an argument
+keen sprints 42 --state active,future --agent
 
 # Every closed sprint, across all pages
 keen agile get-all-sprints 42 --state closed --all --agent

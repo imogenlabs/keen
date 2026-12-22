@@ -8,15 +8,18 @@ keen jira-cloud-platform-search and-reconsile-issues-using-jql-post \
   --jql "project = PROJ AND status = 'In Progress'" --agent
 
 # With specific fields
-keen jira-cloud-platform-search and-reconsile-issues-using-jql-post \
-  --jql "project = PROJ ORDER BY rank" \
-  --fields '["key","summary","status","priority","customfield_10016"]' \
+keen find-issues --jql "project = PROJ ORDER BY rank" \
+  --fields key,summary,status,priority,customfield_10016 \
   --max-results 50 --agent
 
 # All issues in a sprint
 keen jira-cloud-platform-search and-reconsile-issues-using-jql-post \
   --jql "sprint = 7" --agent
 ```
+
+For searches and `keen issue bulk-fetch`, you can also pass a JSON array
+such as `--fields '["summary","status"]'`. When editing an issue, pass a JSON
+object with the values to change.
 
 ## Get Issue
 
