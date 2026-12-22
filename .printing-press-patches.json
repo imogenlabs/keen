@@ -17,7 +17,7 @@
         "internal/cli/context.go",
         "internal/cli/cli_inputs_test.go"
       ],
-      "validated_outcome": "TestCLIInputFields checks request bodies, defaults and invalid input. TestCLIInputBoardID checks both commands and conflicting inputs. TestCLIInputContextWarnings checks JSON, agent, selected fields and human output without GitHub credentials."
+      "validated_outcome": "TestCLIInputFields checks request bodies, defaults and invalid input. TestCLIInputBoardID checks both commands and conflicting inputs. TestCLIInputContextWarnings checks JSON, agent, selected fields and human output without GitHub credentials. TestCLIInputEmptyContextWarnings verifies explicit selection returns an empty warnings array alongside comments."
     },
     {
       "id": "compact-summary-field",

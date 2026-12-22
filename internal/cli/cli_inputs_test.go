@@ -129,3 +129,22 @@ func TestCLIInputContextWarnings(t *testing.T) {
 		}
 	}
 }
+
+func TestCLIInputEmptyContextWarnings(t *testing.T) {
+	bundle, err := buildContext(t.Context(), contextJira(), nil, "PROJ-42", 8000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	flags := &rootFlags{asJSON: true, selectFields: "issue,comments,budget,warnings"}
+	if err := printContextJSON(&out, bundle, flags); err != nil {
+		t.Fatal(err)
+	}
+	if err := flushOutputSummary(&out); err != nil {
+		t.Fatal(err)
+	}
+	var b ctxBundle
+	if err := json.Unmarshal(out.Bytes(), &b); err != nil || b.Issue.Key != "PROJ-42" || len(b.Comments) != 4 || b.Warnings == nil || len(b.Warnings) != 0 {
+		t.Fatalf("expected selected comments and an empty warnings array, got %d comments, warnings %#v, error %v", len(b.Comments), b.Warnings, err)
+	}
+}

@@ -78,7 +78,7 @@ type ctxBundle struct {
 		Used    int          `json:"used"`
 		Omitted []ctxOmitted `json:"omitted"`
 	} `json:"budget"`
-	Warnings []string `json:"warnings,omitempty"`
+	Warnings []string `json:"warnings,omitzero"`
 }
 
 // approxTokens is the usual four-characters-per-token estimate.
@@ -96,6 +96,15 @@ func contextOutputFlags(flags *rootFlags) *rootFlags {
 	f := *flags
 	f.compact = false
 	return &f
+}
+
+func printContextJSON(w io.Writer, b *ctxBundle, flags *rootFlags) error {
+	// Make warnings selectable even on success. Leave unfiltered output and
+	// the budget calculation unchanged when there are no diagnostics.
+	if flags.selectFields != "" && b.Warnings == nil {
+		b.Warnings = []string{}
+	}
+	return printJSONFiltered(w, b, contextOutputFlags(flags))
 }
 
 func newContextCmd(flags *rootFlags) *cobra.Command {
@@ -116,7 +125,7 @@ that do not fit are listed under budget.omitted with their size, never dropped
 silently. A part that cannot be read is a warning; the rest is still returned.`,
 		Example: `  keen context PROJ-42
   keen context PROJ-42 --budget 4000 --agent
-  keen context PROJ-42 --org my-org --agent --select issue,comments,budget`,
+  keen context PROJ-42 --org my-org --agent --select issue,comments,budget,warnings`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			key := strings.ToUpper(strings.TrimSpace(args[0]))
@@ -138,7 +147,7 @@ silently. A part that cannot be read is a warning; the rest is still returned.`,
 				return err
 			}
 			if flags.asJSON {
-				return printJSONFiltered(cmd.OutOrStdout(), b, contextOutputFlags(flags))
+				return printContextJSON(cmd.OutOrStdout(), b, flags)
 			}
 			for _, w := range b.Warnings {
 				fmt.Fprintln(cmd.ErrOrStderr(), "warning:", w)

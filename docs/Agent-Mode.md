@@ -70,7 +70,7 @@ links` finds them) and linked Confluence pages.
 
 ```bash
 keen context PROJ-42 --org my-org --agent
-keen context PROJ-42 --budget 4000 --agent --select issue,comments,budget
+keen context PROJ-42 --budget 4000 --agent --select issue,comments,budget,warnings
 ```
 
 The bundle stays under `--budget` tokens (default 8000, about four characters each). The issue
@@ -79,6 +79,7 @@ linked issues and sub-tasks, the three newest comments, Confluence pages and old
 Anything that does not fit is listed under `budget.omitted` with its size and the reason.
 If a source is unavailable, the rest of the bundle still comes back. With `--agent` or
 `--json`, look in `warnings` for details. Include `warnings` in `--select` to keep them.
+If you select `warnings` and every source responds, you get an empty array.
 
 ## Keeping Output Small
 
