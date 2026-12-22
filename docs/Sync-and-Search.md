@@ -26,6 +26,24 @@ keen search "sprint bug" --type issue --data-source local
 | `live` | Atlassian only |
 | `local` | The synced copy only, with no network calls |
 
+## Read comments offline
+
+Fetch the comments while online, then use the same issue key offline.
+
+```bash
+keen issue comment get PROJ-42 --all --data-source live --no-cache --agent
+keen issue comment get PROJ-42 --data-source local --agent
+```
+
+Local reads and network fallback show only comments saved for that issue.
+If keen has no saved comments for it, even after an empty response, it reports
+no local data.
+
+Use the first command to see current comments after an edit or deletion.
+It updates the comments it receives. Deleted comments can remain in the local
+copy. If `--all` stops at the 100-page limit, use `--start-at` with the number
+of comments already fetched to continue.
+
 ## Reports on synced data
 
 ```bash

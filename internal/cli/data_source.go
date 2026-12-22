@@ -106,20 +106,17 @@ func resolveRead(ctx context.Context, c *client.Client, flags *rootFlags, resour
 		data, prov, err := resolveLocal(ctx, flags, hintWriter, resourceType, isList, path, params, "user_requested")
 		return data, attachFreshness(prov, flags), err
 
-	case "live":
-		data, err := c.GetWithHeaders(ctx, path, params, headers)
-		if err != nil {
-			return nil, DataProvenance{}, err
-		}
-		return data, attachFreshness(DataProvenance{Source: "live"}, flags), nil
-
-	default: // "auto"
+	default: // live or auto
 		data, err := c.GetWithHeaders(ctx, path, params, headers)
 		if err == nil {
-			writeThroughCache(ctx, resourceType, data)
+			if isList {
+				writeThroughList(ctx, resourceType, flags.listPath(path), data)
+			} else if flags.dataSource != "live" {
+				writeThroughCache(ctx, resourceType, data)
+			}
 			return data, attachFreshness(DataProvenance{Source: "live"}, flags), nil
 		}
-		if !isNetworkError(err) {
+		if flags.dataSource == "live" || !isNetworkError(err) {
 			// HTTP 4xx/5xx errors propagate — not a fallback case
 			return nil, DataProvenance{}, err
 		}
@@ -145,20 +142,13 @@ func resolvePaginatedRead(ctx context.Context, c *client.Client, flags *rootFlag
 		data, prov, err := resolveLocal(ctx, flags, hintWriter, resourceType, true, path, params, "user_requested")
 		return data, attachFreshness(prov, flags), err
 
-	case "live":
-		data, err := paginatedGet(ctx, c, path, params, headers, fetchAll, cursorParam, paginationType, limitParam, nextCursorPath, hasMoreField)
-		if err != nil {
-			return nil, DataProvenance{}, err
-		}
-		return data, attachFreshness(DataProvenance{Source: "live"}, flags), nil
-
-	default: // "auto"
+	default: // live or auto
 		data, err := paginatedGet(ctx, c, path, params, headers, fetchAll, cursorParam, paginationType, limitParam, nextCursorPath, hasMoreField)
 		if err == nil {
-			writeThroughCache(ctx, resourceType, data)
+			writeThroughList(ctx, resourceType, flags.listPath(path), data)
 			return data, attachFreshness(DataProvenance{Source: "live"}, flags), nil
 		}
-		if !isNetworkError(err) {
+		if flags.dataSource == "live" || !isNetworkError(err) {
 			return nil, DataProvenance{}, err
 		}
 		fallbackData, fallbackProv, fallbackErr := resolveLocal(ctx, flags, hintWriter, resourceType, true, path, params, networkFallbackReason)
@@ -215,6 +205,10 @@ var writeThroughNestedEnvelopeKeys = []string{"data", "Data", "result", "Result"
 // FTS search covers everything the user has looked up — not just explicit syncs.
 // Best-effort: failures are silently ignored (the live result already succeeded).
 func writeThroughCache(ctx context.Context, resourceType string, data json.RawMessage) {
+	writeThroughList(ctx, resourceType, "", data)
+}
+
+func writeThroughList(ctx context.Context, resourceType, listPath string, data json.RawMessage) {
 	db, err := store.OpenWithContext(ctx, defaultDBPath("keen"))
 	if err != nil {
 		return
@@ -231,7 +225,7 @@ func writeThroughCache(ctx context.Context, resourceType string, data json.RawMe
 		var envelope map[string]json.RawMessage
 		if json.Unmarshal(data, &envelope) == nil {
 			matchedListEnvelope := false
-			if extracted, ok := extractCommentPageItems(envelope); ok {
+			if extracted, _, ok := atlassianPage(envelope); ok {
 				matchedListEnvelope = true
 				items = extracted
 			} else if extracted, ok := extractWriteThroughListItems(envelope); ok {
@@ -252,7 +246,7 @@ func writeThroughCache(ctx context.Context, resourceType string, data json.RawMe
 			// A detail object that happens to carry an empty wrapper-named
 			// field alongside real data (e.g. {"id":"order","items":[],
 			// "status":"pending"}) must still cache as a single row.
-			if items == nil && !matchedListEnvelope && len(envelope) > 0 {
+			if items == nil && !matchedListEnvelope && len(envelope) > 0 && listPath == "" {
 				looksLikeListEnvelope := false
 				hasListWrapperArray := false
 				for _, key := range writeThroughListWrapperKeys {
@@ -288,7 +282,7 @@ func writeThroughCache(ctx context.Context, resourceType string, data json.RawMe
 	}
 
 	if len(items) > 0 {
-		_, _, _ = db.UpsertBatch(resourceType, items)
+		_, _, _ = db.UpsertListBatch(resourceType, listPath, items)
 	}
 }
 
@@ -490,9 +484,7 @@ func mutationResponseHasID(resourceType string, data json.RawMessage) bool {
 }
 
 // resolveLocal reads data from the local SQLite store.
-// Note: local reads return ALL synced data for the resource type. Endpoint-specific
-// filters (query params, path scoping like /teams/{id}/users) are NOT applied locally.
-// The provenance metadata includes "unscoped":true when params were present but not applied.
+// Nested lists require the exact resolved path. Query filters are not replayed.
 func resolveLocal(ctx context.Context, flags *rootFlags, hintWriter io.Writer, resourceType string, isList bool, path string, params map[string]string, reason string) (json.RawMessage, DataProvenance, error) {
 	db, err := openStoreForRead(ctx, "keen")
 	if err != nil {
@@ -503,7 +495,8 @@ func resolveLocal(ctx context.Context, flags *rootFlags, hintWriter io.Writer, r
 	}
 	defer db.Close()
 
-	if flags != nil {
+	scope := flags.listPath(path)
+	if flags != nil && (!isList || scope == "") {
 		emitSyncHints(hintWriter, db, resourceType, flags.maxAge)
 	}
 
@@ -511,11 +504,16 @@ func resolveLocal(ctx context.Context, flags *rootFlags, hintWriter io.Writer, r
 
 	// Warn if endpoint had filters that local reads can't reproduce
 	if len(params) > 0 {
-		fmt.Fprintf(os.Stderr, "warning: local data is unfiltered — endpoint filters are not applied to cached data\n")
+		fmt.Fprintf(os.Stderr, "warning: local results do not apply query filters\n")
 	}
 
 	if isList {
-		raw, err := db.List(resourceType, 0) // 0 = no limit, return all synced data
+		var raw []json.RawMessage
+		if scope != "" {
+			raw, err = db.ListByPath(scope)
+		} else {
+			raw, err = db.List(resourceType, 0)
+		}
 		if err != nil {
 			return nil, DataProvenance{}, fmt.Errorf("querying local store: %w", err)
 		}
@@ -530,6 +528,9 @@ func resolveLocal(ctx context.Context, flags *rootFlags, hintWriter io.Writer, r
 			items = append(items, r)
 		}
 		if len(items) == 0 {
+			if scope != "" {
+				return nil, DataProvenance{}, fmt.Errorf("no local data for this list. Run the same command with --data-source live first")
+			}
 			return nil, DataProvenance{}, fmt.Errorf("no local data for %q. Run 'keen sync' first", resourceType)
 		}
 		// Marshal []json.RawMessage into a single JSON array

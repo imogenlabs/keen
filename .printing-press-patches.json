@@ -339,7 +339,7 @@
     },
     {
       "id": "agent-keeps-requested-details",
-      "summary": "Keep comment bodies/authors on --all --agent, preserve --expand fields (single objects and lists) and create-comment-with-attachment attachments in compact mode, and unwrap Jira comment pages in write-through cache.",
+      "summary": "Keep comment bodies/authors on --all --agent, preserve --expand fields including --expand all (single objects and lists) and create-comment-with-attachment attachments in compact mode, and unwrap Jira comment pages in write-through cache.",
       "reason": "KEEN-65. Flattening comment pages with --all routed them through compactListFields which dropped body and author; compactObjectFields dropped expanded Service Desk comments/attachments and create-comment-with-attachment attachments; writeThroughCache did not unwrap startAt/maxResults comment pages and logged a bogus skipped-items warning.",
       "files": [
         "internal/cli/compact_page.go",
@@ -355,6 +355,25 @@
           "reason": "Compact mode should never strip fields the user explicitly requested or the body of a comment list, and write-through caching should recognize Atlassian paged comment envelopes."
         }
       ]
+    },
+    {
+      "id": "atlassian-list-cache-and-comment-output",
+      "summary": "Cache Atlassian list pages item by item and keep nested lists separate by resolved path. Preserve comment bodies and wrapper-qualified expansions in flattened output.",
+      "reason": "KEEN-66. Local reads and network fallback mixed parents. Live reads, comment lookups by ID and sync missed page formats. Compact output dropped comment bodies and requested nested list fields.",
+      "files": [
+        "internal/cli/atlassian_list.go",
+        "internal/cli/atlassian_list_test.go",
+        "internal/cli/compact_page.go",
+        "internal/cli/compact_page_test.go",
+        "internal/cli/data_source.go",
+        "internal/cli/helpers.go",
+        "internal/cli/promoted_comment.go",
+        "internal/cli/root.go",
+        "internal/cli/sync.go",
+        "internal/store/list_items.go",
+        "internal/store/store.go"
+      ],
+      "validated_outcome": "TestAtlassianList tests cover page extraction, sync offsets, Service Desk metadata, comment IDs, local and fallback isolation, repeated IDs across parents, older unscoped records, 201 rows, two-page comment lists and values.transitions. Existing single-issue compact tests pass."
     }
   ]
 }

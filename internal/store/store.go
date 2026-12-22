@@ -1822,6 +1822,7 @@ func (s *Store) migrate(ctx context.Context) error {
 			PRIMARY KEY (resource_type, id)
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_resources_type ON resources(resource_type)`,
+		listItemsSchema,
 		`CREATE INDEX IF NOT EXISTS idx_resources_synced ON resources(synced_at)`,
 		`CREATE TABLE IF NOT EXISTS sync_state (
 			resource_type TEXT PRIMARY KEY,
@@ -29662,6 +29663,11 @@ var genericIDFieldFallbacks = []string{"id", "ID", "gid", "sid", "uid", "uuid", 
 // resource item. Callers that need to gate best-effort writes can use this to
 // avoid passing non-entity envelopes into the batch path.
 func ExtractResourceID(resourceType string, obj map[string]any) string {
+	if strings.HasPrefix(resourceType, "servicedeskapi") && obj["id"] == nil {
+		if id := serviceDeskItemID(obj); id != "" {
+			return id
+		}
+	}
 	if override, ok := resourceIDFieldOverrides[resourceType]; ok && override != "" {
 		if v := lookupFieldValue(obj, override); v != nil {
 			s := fmt.Sprintf("%v", v)
@@ -29703,6 +29709,11 @@ func ExtractResourceID(resourceType string, obj map[string]any) string {
 // downstream typed table is misconfigured. Failures are surfaced via a
 // trailing stderr warning rather than aborting the batch.
 func (s *Store) UpsertBatch(resourceType string, items []json.RawMessage) (int, int, error) {
+	return s.UpsertListBatch(resourceType, "", items)
+}
+
+// UpsertListBatch saves scoped rows in the same transaction as the search index.
+func (s *Store) UpsertListBatch(resourceType, listPath string, items []json.RawMessage) (int, int, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	tx, err := s.db.Begin()
@@ -29742,6 +29753,11 @@ func (s *Store) UpsertBatch(resourceType string, items []json.RawMessage) (int, 
 			// inspecting partial progress on failure see what already
 			// landed in earlier loop iterations.
 			return stored, extractFailures, fmt.Errorf("upserting %s/%s: %w", resourceType, id, err)
+		}
+		if listPath != "" {
+			if _, err := tx.Exec(upsertListItem, listPath, id, string(item)); err != nil {
+				return stored, extractFailures, fmt.Errorf("caching list item: %w", err)
+			}
 		}
 		stored++
 

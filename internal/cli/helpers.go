@@ -616,6 +616,30 @@ func paginatedGet(ctx context.Context, c interface {
 					}
 				}
 
+				if nextCursorPath == "" && hasMoreField == "" && len(nested) > 0 {
+					var key, next string
+					switch {
+					case obj["isLastPage"] != nil && obj["start"] != nil:
+						key = "start"
+						next, _ = nextListOffset(obj, key, len(nested))
+					case cursorParam == "cursor" && obj["_links"] != nil:
+						key = cursorParam
+						next = nextCursorFromLinks(obj, key)
+					}
+					if key != "" {
+						atlassianPaged = true
+						if next == "" || next == clean[key] {
+							break
+						}
+						if page >= paginatedGetMaxPages {
+							emitPaginatedGetMaxPagesWarning()
+							break
+						}
+						clean[key] = next
+						continue
+					}
+				}
+
 				// Check for next cursor
 				if nextCursorPath != "" {
 					if tokenRaw, ok := rawAtPath(obj, nextCursorPath); ok {
@@ -793,21 +817,25 @@ func extractPaginatedItems(obj map[string]json.RawMessage) ([]json.RawMessage, b
 		if arr, ok := obj[field]; ok {
 			var nested []json.RawMessage
 			if json.Unmarshal(arr, &nested) == nil {
+				expandListItems(field)
 				return nested, true
 			}
 		}
 	}
 
 	var onlyArray []json.RawMessage
+	var wrapper string
 	arrayCount := 0
-	for _, raw := range obj {
+	for key, raw := range obj {
 		var candidate []json.RawMessage
 		if json.Unmarshal(raw, &candidate) == nil {
+			wrapper = key
 			onlyArray = candidate
 			arrayCount++
 		}
 	}
 	if arrayCount == 1 {
+		expandListItems(wrapper)
 		return onlyArray, true
 	}
 	return nil, false

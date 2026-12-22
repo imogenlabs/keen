@@ -20,6 +20,7 @@ import (
 var version = "dev"
 
 type rootFlags struct {
+	pathTemplate  string
 	asJSON        bool
 	compact       bool
 	csv           bool
@@ -183,6 +184,7 @@ Run 'keen doctor' to verify auth and connectivity.`,
 	rootCmd.PersistentFlags().Float64Var(&flags.rateLimit, "rate-limit", 0, "Max requests per second (0 to disable)")
 
 	rootCmd.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
+		flags.pathTemplate = cmd.Annotations["pp:path"]
 		if flags.deliverSpec != "" {
 			sink, err := ParseDeliverSink(flags.deliverSpec)
 			if err != nil {

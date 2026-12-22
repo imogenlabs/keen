@@ -68,6 +68,11 @@ func runTestCLICmd(t *testing.T, serverURL string, args ...string) (string, erro
 		t.Fatal(err)
 	}
 
+	return runConfiguredCLI(t, args...)
+}
+
+func runConfiguredCLI(t *testing.T, args ...string) (string, error) {
+	t.Helper()
 	defer setCompactContextFromCmd(nil) // no per-command state outlives the command
 	var flags rootFlags
 	root := newRootCmd(&flags)
@@ -347,31 +352,10 @@ func TestWriteThroughCacheCommentPage(t *testing.T) {
 	}`
 	const emptyCommentPage = `{"startAt": 0, "maxResults": 100, "total": 0, "comments": []}`
 
-	// Capture os.Stderr to verify no skipped-items warning is printed.
-	origStderr := os.Stderr
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = r.Close() }()
-	os.Stderr = w
-	func() {
-		defer func() {
-			_ = w.Close()
-			os.Stderr = origStderr
-		}()
+	checkCacheWarnings(t, func() {
 		writeThroughCache(context.Background(), "comment", json.RawMessage(commentPage))
 		writeThroughCache(context.Background(), "comment", json.RawMessage(emptyCommentPage))
-	}()
-
-	stderrBytes, err := io.ReadAll(r)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stderrStr := string(stderrBytes)
-	if strings.Contains(stderrStr, "skipped") || strings.Contains(stderrStr, "no extractable ID") {
-		t.Errorf("unexpected stderr warning storing comment page: %q", stderrStr)
-	}
+	})
 
 	db, err := store.OpenWithContext(context.Background(), defaultDBPath("keen"))
 	if err != nil {
@@ -549,4 +533,32 @@ func TestCompactServiceDeskExpandAllAgent(t *testing.T) {
 			}
 		}
 	})
+}
+
+func checkCacheWarnings(t *testing.T, write func()) {
+	t.Helper()
+	// Capture os.Stderr to verify no skipped-items warning is printed.
+	origStderr := os.Stderr
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = r.Close() }()
+	os.Stderr = w
+	func() {
+		defer func() {
+			_ = w.Close()
+			os.Stderr = origStderr
+		}()
+		write()
+	}()
+
+	stderrBytes, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stderrStr := string(stderrBytes)
+	if strings.Contains(stderrStr, "skipped") || strings.Contains(stderrStr, "no extractable ID") {
+		t.Errorf("unexpected stderr warning storing page: %q", stderrStr)
+	}
 }
