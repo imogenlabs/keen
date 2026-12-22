@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.4] - 2026-12-22
+
 ### Fixed
 - Offline comments stay with their issue. A complete refresh removes deleted comments and remembers when an issue has none. Adding, editing, or deleting a comment in keen updates the saved list.
 - List reads and sync save individual items across more Jira and Service Desk pages. Agent output keeps comment bodies and requested fields across pages.
